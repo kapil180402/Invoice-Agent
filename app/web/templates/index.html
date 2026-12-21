@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AP Invoice Agent</title>
+<style>
+  :root { --bg:#f5f6f8; --card:#fff; --ink:#1d2433; --mute:#667085; --line:#e3e6ec; --brand:#2f5bea;
+          --ok:#127a46; --okbg:#e3f6ec; --warn:#a15c00; --warnbg:#fff1d6; --bad:#b42318; --badbg:#fde4e1;
+          --info:#175cd3; --infobg:#e4edff; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+  header { background:#fff; border-bottom:1px solid var(--line); padding:10px 20px; display:flex; gap:16px; align-items:center; flex-wrap:wrap; position:sticky; top:0; z-index:5; }
+  header h1 { font-size:17px; margin:0; margin-right:auto; }
+  header label { font-size:12px; color:var(--mute); display:flex; flex-direction:column; gap:2px; }
+  select, input[type=text] { padding:6px 8px; border:1px solid var(--line); border-radius:6px; font:inherit; background:#fff; }
+  .perm { font-size:12px; color:var(--mute); max-width:300px; }
+  main { display:grid; grid-template-columns:320px 1fr; gap:16px; padding:16px 20px; max-width:1500px; margin:0 auto; }
+  @media (max-width:900px){ main{grid-template-columns:1fr;} }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 16px; margin-bottom:14px; }
+  .card h2 { font-size:14px; margin:0 0 10px; }
+  .card h3 { font-size:13px; margin:14px 0 6px; color:var(--mute); text-transform:uppercase; letter-spacing:.04em; }
+  button { font:inherit; padding:7px 12px; border-radius:7px; border:1px solid var(--line); background:#fff; cursor:pointer; }
+  button.primary { background:var(--brand); color:#fff; border-color:var(--brand); }
+  button.good { background:var(--ok); color:#fff; border-color:var(--ok); }
+  button.danger { background:#fff; color:var(--bad); border-color:var(--bad); }
+  button:disabled { opacity:.5; cursor:wait; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .case-item { padding:8px 10px; border:1px solid var(--line); border-radius:8px; margin-bottom:6px; cursor:pointer; }
+  .case-item:hover, .case-item.sel { border-color:var(--brand); background:#f4f7ff; }
+  .case-item small { color:var(--mute); display:block; }
+  .badge { display:inline-block; padding:2px 9px; border-radius:99px; font-size:12px; font-weight:600; }
+  .READY_FOR_APPROVAL, .pass, .approved { background:var(--okbg); color:var(--ok); }
+  .ON_HOLD, .fail, .rejected, .denied { background:var(--badbg); color:var(--bad); }
+  .DUPLICATE, .NEEDS_REVIEW, .warn, .on_hold_recorded { background:var(--warnbg); color:var(--warn); }
+  .awaiting_approval, .no_action { background:var(--infobg); color:var(--info); }
+  table { border-collapse:collapse; width:100%; font-size:13px; }
+  th, td { text-align:left; padding:5px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--mute); font-weight:600; font-size:12px; white-space:nowrap; }
+  td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; }
+  tr.bad td { background:#fff6f5; }
+  .summary { font-size:15px; padding:12px 14px; border-radius:8px; margin:8px 0 4px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(190px,1fr)); gap:8px 16px; }
+  .grid div span { display:block; font-size:11px; color:var(--mute); text-transform:uppercase; }
+  .cite { display:inline-block; background:#eef1f6; border-radius:5px; padding:0 6px; font-size:12px; color:#344054; margin:0 2px; cursor:help; }
+  blockquote { margin:4px 0; padding:4px 10px; border-left:3px solid var(--line); color:#344054; font-size:13px; }
+  ul.clean { margin:4px 0; padding-left:18px; } ul.clean li { margin:3px 0; }
+  .tabs { display:flex; gap:6px; margin-bottom:12px; }
+  .tabs button.on { background:var(--ink); color:#fff; border-color:var(--ink); }
+  .err { background:var(--badbg); color:var(--bad); padding:8px 10px; border-radius:8px; margin:8px 0; }
+  .note { background:var(--infobg); color:var(--info); padding:8px 10px; border-radius:8px; margin:8px 0; }
+  .trace li { margin:2px 0; } .trace b { color:var(--brand); }
+  .auditwrap { max-height:560px; overflow:auto; }
+  td.detail { font:12px ui-monospace,Menlo,Consolas,monospace; color:#475467; max-width:520px; word-break:break-word; }
+  details summary { cursor:pointer; color:var(--brand); }
+  .muted { color:var(--mute); }
+</style>
+</head>
+<body>
+<header>
+  <h1>🧾 AP Invoice Agent <span class="muted" style="font-weight:400">· mock company systems, synthetic data</span></h1>
+  <label>Role (who is using the page)
+    <select id="role">{% for r in roles %}<option>{{ r }}</option>{% endfor %}</select></label>
+  <label>User id
+    <input type="text" id="actor" value="demo.user" size="14"></label>
+  <div class="perm" id="perm"></div>
+</header>
+
+<main>
+  <aside>
+    <div class="card">
+      <h2>1 · Upload an invoice</h2>
+      <p class="muted" style="margin-top:0">PDF (digital or scanned) or a photo (JPG/PNG).</p>
+      <input type="file" id="file" accept=".pdf,.jpg,.jpeg,.png">
+      <div class="row" style="margin-top:8px"><button class="primary" id="upload">Analyse invoice</button></div>
+      <h3>…or try a sample</h3>
+      <div class="row"><select id="sample" style="flex:1;min-width:0"></select><button id="trySample">Run</button></div>
+      <p class="muted" id="busy" style="display:none">⏳ Agents are working… (scans take a few seconds)</p>
+    </div>
+    <div class="card">
+      <h2>Cases</h2>
+      <div id="cases"><span class="muted">None yet.</span></div>
+      <div class="row" style="margin-top:8px"><button id="reset" class="danger">Reset demo data</button></div>
+    </div>
+  </aside>
+
+  <section>
+    <div class="tabs">
+      <button data-tab="case" class="on">Case</button>
+      <button data-tab="audit">Audit log</button>
+      <button data-tab="erp">ERP data (read-only)</button>
+    </div>
+    <div id="msg"></div>
+    <div id="tab-case"><div class="card muted">Upload an invoice or pick a sample to begin.</div></div>
+    <div id="tab-audit" style="display:none"></div>
+    <div id="tab-erp" style="display:none"></div>
+  </section>
+</main>
+
+<script>
+const PERMS = {{ permissions|tojson }};
+let currentCase = null, currentTab = "case";
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const money = (x, d=2) => x == null ? "—" : Number(x).toLocaleString("en-US", {minimumFractionDigits:d, maximumFractionDigits:Math.max(d,4)});
+const num = x => x == null ? "—" : Number(x).toLocaleString("en-US", {maximumFractionDigits:4});
+const LABEL = {READY_FOR_APPROVAL:"Ready for approval", ON_HOLD:"On hold", DUPLICATE:"Duplicate", NEEDS_REVIEW:"Needs review",
+  awaiting_approval:"Awaiting approval", no_action:"No ERP change", approved:"Approved in ERP", rejected:"Rejected", on_hold_recorded:"Hold recorded in ERP"};
+const badge = v => `<span class="badge ${esc(v)}">${esc(LABEL[v] || v)}</span>`;
+
+function headers(){ return {"X-Role": $("#role").value, "X-Actor": $("#actor").value || "demo.user"}; }
+async function api(path, opts={}){
+  opts.headers = {...headers(), ...(opts.headers||{})};
+  const r = await fetch(path, opts); const j = await r.json().catch(()=>({}));
+  if(!r.ok){ const e = new Error(j.error || r.statusText); e.status = r.status; e.kind = j.kind; throw e; }
+  return j;
+}
+function show(msg, cls="err"){ $("#msg").innerHTML = msg ? `<div class="${cls}">${esc(msg)}</div>` : ""; }
+function updatePerm(){ $("#perm").textContent = "This role may: " + PERMS[$("#role").value].join(", "); }
+
+async function loadSamples(){ const j = await api("/api/samples"); $("#sample").innerHTML = j.samples.map(s=>`<option>${esc(s)}</option>`).join(""); }
+async function loadCases(){
+  const j = await api("/api/cases");
+  $("#cases").innerHTML = j.cases.length ? j.cases.map(c => `<div class="case-item ${currentCase&&currentCase.id===c.id?'sel':''}" data-id="${c.id}">
+      <b>${esc(c.id)}</b> ${badge(c.verdict)}<small>${esc(c.filename)} · ${esc(c.invoice_number||"?")} · ${badge(c.status)}</small></div>`).join("") : '<span class="muted">None yet.</span>';
+  document.querySelectorAll(".case-item").forEach(el => el.onclick = () => openCase(el.dataset.id));
+}
+async function openCase(id){ currentCase = await api("/api/cases/"+id); renderCase(); loadCases(); setTab("case"); }
+
+async function submit(fd){
+  show(""); $("#busy").style.display = "block"; $("#upload").disabled = $("#trySample").disabled = true;
+  try { currentCase = await api("/api/cases", {method:"POST", body:fd}); renderCase(); setTab("case"); await loadCases(); }
+  catch(e){ show(e.message); } finally { $("#busy").style.display="none"; $("#upload").disabled = $("#trySample").disabled = false; }
+}
+$("#upload").onclick = () => { const f = $("#file").files[0]; if(!f){ show("Choose an invoice file first."); return; } const fd = new FormData(); fd.append("file", f); submit(fd); };
+$("#trySample").onclick = () => { const fd = new FormData(); fd.append("sample", $("#sample").value); submit(fd); };
+$("#reset").onclick = async () => { if(!confirm("Delete all cases, the audit log and ERP changes?")) return; await api("/api/reset",{method:"POST"}); currentCase=null; show(""); $("#tab-case").innerHTML='<div class="card muted">Reset done. Upload an invoice to begin.</div>'; loadCases(); };
+
+const cites = (list) => (list||[]).filter(Boolean).map(c => `<span class="cite" title="Click 'Policy & contract citations' below to read the quoted text">${esc(c)}</span>`).join("");
+
+function renderCase(){
+  const c = currentCase; if(!c) return;
+  const e = c.extraction || {};
+  let h = `<div class="card"><div class="row"><h2 style="margin:0">${esc(c.id)} · ${esc(c.filename)}</h2> ${badge(c.verdict)} ${badge(c.status)}</div>
+    <div class="summary ${esc(c.verdict)}">${esc(c.summary)}</div></div>`;
+
+  // exceptions
+  if(c.exceptions){
+    h += `<div class="card"><h2>Why — and what to do next (Exceptions agent)</h2>
+      ${c.exceptions.ai_explanation?`<h3>In simple words <span class="muted">(AI-written; the facts below are the checked ones)</span></h3><p>${esc(c.exceptions.ai_explanation)}</p>`:""}
+      <h3>Reasons</h3><ul class="clean">${c.exceptions.reasons.map(r=>`<li>${esc(r.text)} ${cites(r.cites)}</li>`).join("")}</ul>
+      <h3>Proposed next steps</h3><ul class="clean">${c.exceptions.next_steps.map(s=>`<li>${esc(s.text)} ${cites([s.cite])}</li>`).join("") || "<li class='muted'>—</li>"}</ul></div>`;
+  }
+
+  // approval box
+  const ch = c.proposed_change;
+  if(ch){
+    const waiting = c.status === "awaiting_approval";
+    h += `<div class="card"><h2>Proposed change to the ERP (needs human approval)</h2>
+      <p style="margin:4px 0"><b>${esc(ch.label)}</b></p>
+      <table><tr><th>Field</th><th>Before</th><th>After</th></tr>
+        <tr><td>Invoice record ${esc(ch.invoice_number)}</td><td class="muted">does not exist</td><td>status = <b>${esc(ch.status)}</b></td></tr>
+        <tr><td>PO / total</td><td class="muted">—</td><td>${esc(ch.after.po_number)} / ${money(ch.after.total)}</td></tr></table>`;
+    if(waiting){
+      h += `<div class="row" style="margin-top:10px"><button class="good" id="approve">Approve & write to ERP</button><button class="danger" id="reject">Reject</button>
+        <span class="muted">Only the <b>Manager</b> role may approve. You are acting as <b>${esc($("#role").value)}</b>.</span></div>`;
+    } else if(c.decision){
+      h += `<div class="note">${esc(c.decision.decision.toUpperCase())} by ${esc(c.decision.by)} (${esc(c.decision.role)}) at ${esc(c.decision.at)}${c.decision.erp_invoice_id? " → ERP record "+esc(c.decision.erp_invoice_id):""}</div>`;
+    }
+    h += `</div>`;
+  }
+
+  // checks
+  h += `<div class="card"><h2>Checks (Matching agent)</h2><table><tr><th>Result</th><th>Check</th><th>Detail</th><th>Rule</th></tr>
+    ${c.checks.map(k=>`<tr><td><span class="badge ${esc(k.status)}">${esc(k.status.toUpperCase())}</span></td><td>${esc(k.title)}</td><td>${esc(k.detail)}</td><td>${cites(k.cites)}</td></tr>`).join("") || '<tr><td colspan="4" class="muted">No match was run.</td></tr>'}</table></div>`;
+
+  // line comparison
+  if(c.line_results.length){
+    h += `<div class="card"><h2>Line-by-line match (${c.line_results.length} lines)</h2><div style="overflow:auto"><table>
+      <tr><th>#</th><th>Pg</th><th>Item</th><th class="num">Inv qty</th><th class="num">PO qty</th><th class="num">Received</th><th class="num">Inv price</th><th class="num">PO price</th><th class="num">Contract</th><th class="num">Var %</th><th class="num">Inv total</th><th class="num">Qty×price</th><th>Result</th></tr>
+      ${c.line_results.map(l=>`<tr class="${l.issues.length?'bad':''}"><td>${l.line_no}</td><td>${l.page}</td><td>${esc(l.item_code)} <span class="muted">${esc(l.description)}</span></td>
+        <td class="num">${num(l.inv_qty)}</td><td class="num">${num(l.po_qty)}</td><td class="num">${num(l.received)}</td>
+        <td class="num">${money(l.inv_price)}</td><td class="num">${money(l.po_price)}</td><td class="num">${money(l.contract_price)}</td>
+        <td class="num">${l.price_var_pct==null?"—":(l.price_var_pct>0?"+":"")+l.price_var_pct.toFixed(2)}</td>
+        <td class="num">${money(l.inv_total)}</td><td class="num">${money(l.expected_total)}</td>
+        <td>${l.issues.length? '<span class="badge fail">'+esc(l.issues.join(", "))+'</span>' : '<span class="badge pass">OK</span>'}</td></tr>`).join("")}
+      </table></div>
+      <p class="muted">Subtotal ${money(e.subtotal)} · Tax ${money(e.tax)} · Total ${money(e.total)}${c.terms? " · Due date "+esc(c.terms.due_date)+" ("+esc(c.terms.contract_terms)+")":""}</p></div>`;
+  }
+
+  // extracted
+  h += `<div class="card"><h2>What the Intake agent read</h2><div class="grid">
+    ${[["Invoice no",e.invoice_number],["Invoice date",e.invoice_date],["PO number",e.po_number],["Supplier",c.supplier_name],["Payment terms",e.payment_terms],
+       ["Read as",e.read_method],["Pages",e.n_pages],["OCR confidence",e.ocr_confidence==null?null:Math.round(e.ocr_confidence*100)+"%"],["Lines found",(e.lines||[]).length]]
+      .map(([k,v])=>`<div><span>${k}</span>${esc(v ?? "—")}</div>`).join("")}</div></div>`;
+
+  // citations
+  if((c.citations||[]).length){
+    h += `<div class="card"><details><summary><b>Policy &amp; contract citations (${c.citations.length})</b></summary>
+      ${c.citations.map(x=>`<h3>${esc(x.cite)} — ${esc(x.title)}</h3>${x.quotes.map(q=>`<blockquote>${esc(q)}</blockquote>`).join("")}`).join("")}</details></div>`;
+  }
+  // trace
+  h += `<div class="card"><details><summary><b>Agent trace (${c.steps.length} steps)</b></summary><ol class="trace">${c.steps.map(s=>`<li><b>${esc(s.agent)}</b> — ${esc(s.summary)}</li>`).join("")}</ol></details></div>`;
+
+  $("#tab-case").innerHTML = h;
+  if($("#approve")) $("#approve").onclick = () => decide("approve");
+  if($("#reject")) $("#reject").onclick = () => decide("reject");
+}
+
+async function decide(d){
+  show("");
+  try { currentCase = await api(`/api/cases/${currentCase.id}/decision`, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({decision:d})}); renderCase(); loadCases(); }
+  catch(e){ show(e.kind==="permission_denied" ? "REFUSED — " + e.message + " (this attempt was written to the audit log)" : e.message); }
+}
+
+async function renderAudit(){
+  const id = currentCase ? currentCase.id : "";
+  const j = await api("/api/audit" + (id ? "?case_id="+id : ""));
+  $("#tab-audit").innerHTML = `<div class="card"><div class="row"><h2 style="margin:0">Audit log ${id?`for ${esc(id)}`:"(all cases)"}</h2>
+      <button id="auditAll">Show all</button><button id="auditRefresh">Refresh</button></div>
+      <p class="muted">Every agent step, tool call, retrieval and approval. Personal data (names, phone numbers, e-mails, account numbers) is masked before it is stored.</p>
+      <div class="auditwrap"><table><tr><th>Time</th><th>Case</th><th>Role / user</th><th>Type</th><th>Agent</th><th>Action</th><th>Detail</th></tr>
+      ${j.audit.map(a=>`<tr><td>${esc(a.ts.slice(11,23))}</td><td>${esc(a.case_id)}</td><td>${esc(a.role)} / ${esc(a.actor)}</td>
+        <td><span class="badge ${a.kind==='denied'?'denied':a.kind==='approval'?'approved':'no_action'}">${esc(a.kind)}</span></td><td>${esc(a.agent)}</td><td>${esc(a.action)}</td>
+        <td class="detail">${esc(JSON.stringify(a.detail)).slice(0,600)}</td></tr>`).join("")}</table></div></div>`;
+  $("#auditAll").onclick = () => { currentCase = null; renderAudit(); }; $("#auditRefresh").onclick = renderAudit;
+}
+async function renderErp(){
+  try {
+    const j = await api("/api/erp");
+    $("#tab-erp").innerHTML = `<div class="card"><h2>Purchase orders</h2><table><tr><th>PO</th><th>Supplier</th><th>Date</th><th class="num">Lines</th><th class="num">Total</th></tr>
+      ${j.purchase_orders.map(p=>`<tr><td>${esc(p.po_number)}</td><td>${esc(p.supplier_name)}</td><td>${esc(p.po_date)}</td><td class="num">${p.lines}</td><td class="num">${money(p.po_total)}</td></tr>`).join("")}</table></div>
+      <div class="card"><h2>Invoice records (written only after a Manager approves)</h2><table><tr><th>ERP id</th><th>Invoice no</th><th>PO</th><th>Status</th><th class="num">Total</th><th>Case</th></tr>
+      ${j.invoices.map(i=>`<tr><td>${esc(i.invoice_id)}</td><td>${esc(i.invoice_number)}</td><td>${esc(i.po_number)}</td><td>${badge(i.status==="approved"?"approved":"on_hold_recorded")} ${esc(i.status)}</td><td class="num">${money(i.total)}</td><td>${esc(i.case_id)}</td></tr>`).join("") || '<tr><td colspan="6" class="muted">No invoice records yet.</td></tr>'}</table></div>`;
+  } catch(e){ $("#tab-erp").innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+}
+
+function setTab(t){
+  currentTab = t;
+  document.querySelectorAll(".tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab===t));
+  for(const n of ["case","audit","erp"]) $("#tab-"+n).style.display = n===t ? "" : "none";
+  if(t==="audit") renderAudit(); if(t==="erp") renderErp();
+}
+document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => setTab(b.dataset.tab));
+$("#role").onchange = () => { updatePerm(); show(""); if(currentCase) renderCase(); };
+updatePerm(); loadSamples(); loadCases();
+const qcase = new URLSearchParams(location.search).get('case'); if(qcase) openCase(qcase);
+</script>
+</body>
+</html>
